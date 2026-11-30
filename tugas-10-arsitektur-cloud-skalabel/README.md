@@ -1,67 +1,42 @@
-# Tugas 10 (Pekan 10) — Arsitektur Cloud yang Skalabel
+# Tugas 10 — Arsitektur Cloud yang Skalabel (Simulasi Load Balancing TicketGo)
 
-**Materi terkait:** Workload Distribution, Resource Pooling, Dynamic/Horizontal/Vertical Scalability, Load Balancing.
+## 1. Bukti Distribusi Beban (Load Test Horizontal)
+Pengujian dilakukan ke `http://localhost:8080/` menggunakan `load_test.py` (`--requests 300 --concurrency 30`):
 
-## Studi Kasus
+- **Horizontal Scaling — 3 Instance (`app1`, `app2`, `app3`)**:
+  - `app1`: `105` request (`35.0%`)
+  - `app2`: `91` request (`30.3%`)
+  - `app3`: `104` request (`34.7%`)
+  - Sukses / Gagal: `300 / 0` | Durasi: `0.81 s` (`372.50 req/s`)
+  - Latensi: Avg `74.55 ms` | Min `54.97 ms` | Max `120.90 ms` | P95 `99.73 ms`
+- **Scale-up Manual — 4 Instance (`app1`, `app2`, `app3`, `app4`)**:
+  - `app1`: `75` request (`25.0%`)
+  - `app2`: `75` request (`25.0%`)
+  - `app3`: `75` request (`25.0%`)
+  - `app4`: `75` request (`25.0%`)
+  - Sukses / Gagal: `300 / 0` | Durasi: `0.70 s` (`427.19 req/s`)
+  - Latensi: Avg `65.71 ms` | Min `55.27 ms` | Max `106.48 ms` | P95 `87.96 ms`
+- **Uji Failover (`docker compose stop app2` saat 5000 request berjalan)**:
+  - `app1`: `2062` (`41.2%`) | `app2`: `875` (`17.5%`) | `app3`: `2063` (`41.3%`)
+  - Sukses / Gagal: `5000 / 0` | Durasi: `10.99 s` (`455.09 req/s`) | Latensi Avg `65.44 ms` | P95 `80.16 ms`
 
-Situs web tiket konser "TicketGo" **mogok total** karena tidak mampu menangani lonjakan **1 juta pengguna dalam 1 menit** saat penjualan tiket dibuka (fenomena *thundering herd*). Server tunggal mereka kehabisan koneksi dan CPU 100% dalam hitungan detik.
+Seluruh output tersimpan di folder `bukti/`.
 
-## Tugas Kelompok
+## 2. Perbandingan Horizontal Scaling vs. Vertical Scaling
+Berdasarkan hasil eksperimen pada `300` request (`concurrency 30`):
 
-Simulasikan (di laptop, memakai Docker Compose) sebuah arsitektur dengan **Load Balancer** di depan **beberapa instance aplikasi identik**, lalu buktikan dengan load test sederhana bahwa distribusi beban benar-benar terjadi.
-
-### Yang Sudah Disediakan
-
-- `app/app.py` — skeleton server HTTP super sederhana yang mengembalikan ID instance-nya sendiri (supaya kalian bisa melihat request mana ditangani instance mana).
-- `nginx/nginx.conf` — skeleton konfigurasi Nginx sebagai Load Balancer, dengan 3 backend (`app1`, `app2`, `app3`).
-- `docker-compose.yml` — skeleton yang menjalankan 3 instance `app` + 1 `nginx` sebagai LB.
-- `load_test.py` — skeleton script pengirim request konkuren untuk menguji distribusi beban.
-
-### Langkah Kerja
-
-1. Lengkapi `# TODO` di `app/app.py` (kembalikan `INSTANCE_ID` dari environment variable di response).
-2. Lengkapi `# TODO` di `nginx/nginx.conf` (buat `upstream` block berisi 3 backend, gunakan di `proxy_pass`).
-3. Jalankan:
-   ```bash
-   docker compose up --build
-   ```
-4. Lengkapi `load_test.py` untuk mengirim **N request konkuren** (mis. 300 request, 30 thread) ke `http://localhost:8080/`, lalu hitung berapa kali masing-masing instance (`app1`/`app2`/`app3`) menangani request — buktikan beban **terdistribusi**, bukan selalu ke satu instance saja.
-5. **Simulasikan scale-up manual**: tambah 1 instance lagi (`app4`) di `docker-compose.yml` + `nginx.conf`, restart, ulangi load test, bandingkan distribusi beban.
-6. **Simulasikan Vertical Scaling** untuk perbandingan: jalankan **1 instance saja** tapi beri batas resource lebih besar (`docker run --cpus=2 --memory=1g ...` atau field `deploy.resources` di compose), lakukan load test yang sama, catat latensi/kegagalan dibanding skenario horizontal 3 instance.
-
-## Analisis yang Wajib Ditulis di `README.md`
-
-1. Bukti distribusi beban (angka request per instance) dari load test horizontal.
-2. Perbandingan hasil **Horizontal Scaling (3-4 instance kecil)** vs **Vertical Scaling (1 instance besar)** — mana yang lebih tangguh untuk skenario *thundering herd* seperti TicketGo, dan kenapa.
-3. Jelaskan **keterbatasan simulasi ini** dibanding *auto-scaling* cloud sungguhan (mis. AWS Auto Scaling Group): di sini kalian menambah instance **manual**, sedangkan cloud asli menambah/mengurangi instance **otomatis berdasarkan metrik** (CPU, jumlah request) tanpa campur tangan manusia. Jelaskan komponen apa yang dibutuhkan agar proses manual kalian bisa jadi otomatis (mis. metric collector + auto-scaler + health check).
-
-## Struktur Submission
-
-```
-tugas-10-arsitektur-cloud-skalabel/
-├── README.md
-├── JURNAL.md
-├── docker-compose.yml
-├── app/
-│   └── app.py
-├── nginx/
-│   └── nginx.conf
-├── load_test.py
-└── bukti/          # Output load test (horizontal vs vertical), screenshot docker compose ps
-```
-
-## Rubrik Penilaian (Tugas 10)
-
-| Komponen | Bobot | Kriteria |
+| Aspek | Horizontal Scaling (3–4 Instance) | Vertical Scaling (1 Instance Besar `app1-vertical`) |
 |---|---|---|
-| LB & multi-instance berjalan | 30% | Nginx berhasil mendistribusikan request ke ≥3 instance berbeda |
-| Load test & bukti distribusi | 25% | Angka konkret request per instance, bukan klaim tanpa data |
-| Analisis Horizontal vs Vertical | 25% | Perbandingan berbasis hasil eksperimen sendiri, bukan teori generik |
-| Analisis keterbatasan vs auto-scaling nyata | 10% | Paham perbedaan simulasi manual vs mekanisme otomatis di cloud asli |
-| Proses & kontribusi kelompok | 10% | `JURNAL.md`, commit history |
+| **Sukses / Gagal** | `300 / 0` (3 instance) dan `300 / 0` (4 instance) | `230 / 70` (`ERROR(TimeoutError): 70`) |
+| **Total Durasi & Throughput** | `0.81 s` (`372.50 req/s`) → `0.70 s` (`427.19 req/s`) | `15.28 s` (`19.64 req/s`) |
+| **Latensi Avg / P95** | `74.55 ms` / `99.73 ms` (3 inst) → `65.71 ms` / `87.96 ms` (4 inst) | `1387.66 ms` / `5033.87 ms` |
+| **Ketahanan Kegagalan** | Tinggi (saat `app2` dimatikan, trafik dialihkan ke `app1` & `app3`) | Rendah (*single point of failure*; antrean menumpuk di 1 instance) |
 
-## Batasan Penggunaan AI (Level 2)
+**Kesimpulan untuk skenario *thundering herd* TicketGo:** **Horizontal scaling** jauh lebih tangguh dibanding vertical scaling. Ketika lonjakan pengguna terjadi bersamaan (seperti pembukaan tiket konser TicketGo), menambah jumlah instance membagi koneksi dan antrean request ke banyak node sekaligus serta memberikan toleransi kesalahan (*fault tolerance*) jika satu node melambat atau mati. Pada vertical scaling, seluruh beban menumpuk pada satu titik sehingga antrean cepat penuh dan memicu timeout.
 
-Kebijakan **Level 2 (AI Assisted Idea Generation & Structuring)** berlaku — lihat [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Boleh bertanya konsep umum load balancing ke AI; **tidak boleh** meminta AI menuliskan isi `# TODO` di `app/app.py`, `nginx/nginx.conf`, atau `load_test.py`. Catat pemakaian AI di "Log Penggunaan AI" pada `JURNAL.md`.
-
-- `JURNAL.md` wajib mencatat apa yang terjadi jika satu instance `app` dimatikan saat load test berjalan (jalankan skenario ini dan catat hasilnya, jangan cuma diklaim tanpa data).
+## 3. Keterbatasan Simulasi Lokal vs. Auto-Scaling Cloud Nyata
+- **Manual vs. Otomatis Berbasis Metrik**: Pada simulasi Docker Compose ini, penambahan/pengurangan instance (`app4` atau pengurangan ke 1 instance), perubahan konfigurasi `nginx/nginx.conf`, serta eksekusi perintah dilakukan **secara manual**. Sebaliknya, pada layanan cloud sungguhan (seperti AWS Auto Scaling Group), penambahan dan pengurangan kapasitas berlangsung **secara otomatis** berdasarkan metrik real-time (misalnya utilisasi CPU, jumlah request/RPS, atau latensi) tanpa campur tangan manusia.
+- **Komponen yang Diperlukan untuk Automasi**:
+  1. **Metric Collector**: Mengumpulkan metrik kinerja tiap instance (CPU, memori, jumlah koneksi aktif, RPS, latensi) secara berkala.
+  2. **Health Check**: Memeriksa status kesehatan dan kesiapan tiap instance agar load balancer hanya mengirim trafik ke instance yang sehat dan auto-scaler dapat mengganti instance yang gagal.
+  3. **Auto-Scaler & Dynamic Load Balancer / Service Discovery**: Menilai kebijakan ambang batas (*scaling policy*) untuk menambah/mengurangi instance secara otomatis sekaligus memperbarui daftar target backend pada load balancer secara dinamis.

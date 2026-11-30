@@ -7,8 +7,6 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# TODO 1: ambil ID instance dari environment variable "INSTANCE_ID"
-# (akan di-set berbeda per service di docker-compose.yml).
 INSTANCE_ID = os.environ.get("INSTANCE_ID", "__BELUM_DI_SET__")
 
 
@@ -17,12 +15,12 @@ class Handler(BaseHTTPRequestHandler):
         # Simulasikan sedikit beban kerja
         time.sleep(0.05)
 
-        # TODO 2: kembalikan response berisi INSTANCE_ID, misalnya
-        # body: f"Ditangani oleh instance: {INSTANCE_ID}\n"
+        body = f"Ditangani oleh instance: {INSTANCE_ID}\n".encode("utf-8")
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(b"TODO: kembalikan INSTANCE_ID di sini\n")
+        self.wfile.write(body)
 
     def log_message(self, format, *args):
         # Log singkat ke stdout supaya kelihatan di `docker compose logs`

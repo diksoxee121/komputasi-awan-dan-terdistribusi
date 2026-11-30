@@ -1,61 +1,83 @@
-"""
-Tugas 10 - Load Test Sederhana
-
-Mengirim banyak request konkuren ke Load Balancer (http://localhost:8080)
-dan menghitung berapa kali masing-masing instance app menangani request,
-untuk membuktikan distribusi beban.
-"""
-
-import urllib.request
-import threading
+import argparse
+import statistics
 import time
 from collections import Counter
-
-TARGET_URL = "http://localhost:8080/"
-TOTAL_REQUESTS = 300
-CONCURRENCY = 30
-
-hasil = Counter()
-lock = threading.Lock()
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.error import URLError
+from urllib.request import urlopen
 
 
-def kirim_request():
-    # TODO 1: lakukan GET request ke TARGET_URL, baca body response
-    # (yang berisi INSTANCE_ID dari app/app.py), lalu update `hasil`
-    # (Counter) dengan lock supaya thread-safe.
+def send_request(url: str, timeout: float = 5.0) -> tuple[str, float, bool]:
+    start = time.perf_counter()
     try:
-        with urllib.request.urlopen(TARGET_URL, timeout=5) as resp:
-            body = resp.read().decode()
-            # TODO 2: ekstrak instance_id dari `body` sesuai format response
-            # yang kalian buat di app.py, lalu:
-            # with lock:
-            #     hasil[instance_id] += 1
-            pass
-    except Exception as e:
-        with lock:
-            hasil["ERROR"] += 1
+        with urlopen(url, timeout=timeout) as resp:
+            status = resp.status
+            text = resp.read().decode("utf-8", errors="replace").strip()
+            elapsed_ms = (time.perf_counter() - start) * 1000
+            if status != 200:
+                return f"HTTP_{status}", elapsed_ms, False
+            # Format diharapkan: "Ditangani oleh instance: app1"
+            if ":" in text:
+                instance_id = text.split(":", 1)[1].strip()
+            else:
+                instance_id = text
+            return instance_id, elapsed_ms, True
+    except URLError as exc:
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return f"ERROR({exc.reason})", elapsed_ms, False
+    except Exception as exc:
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return f"ERROR({type(exc).__name__})", elapsed_ms, False
 
 
 def main():
-    print(f"Mengirim {TOTAL_REQUESTS} request dengan concurrency {CONCURRENCY} ...")
-    start = time.time()
+    parser = argparse.ArgumentParser(description="Load test sederhana untuk simulasi LB")
+    parser.add_argument("--url", default="http://localhost:8080/", help="Target URL")
+    parser.add_argument("--requests", type=int, default=300, help="Total request")
+    parser.add_argument("--concurrency", type=int, default=30, help="Jumlah thread konkuren")
+    parser.add_argument("--timeout", type=float, default=5.0, help="Timeout per request (detik)")
+    args = parser.parse_args()
 
-    threads = []
-    for _ in range(TOTAL_REQUESTS):
-        t = threading.Thread(target=kirim_request)
-        threads.append(t)
-        t.start()
-        # TODO 3: batasi jumlah thread aktif bersamaan sesuai CONCURRENCY
-        # (mis. dengan semaphore, atau proses batch per CONCURRENCY thread).
+    counts = Counter()
+    failures = Counter()
+    latencies = []
 
-    for t in threads:
-        t.join()
+    wall_start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+        futures = [pool.submit(send_request, args.url, args.timeout) for _ in range(args.requests)]
+        for fut in as_completed(futures):
+            label, elapsed_ms, ok = fut.result()
+            latencies.append(elapsed_ms)
+            if ok:
+                counts[label] += 1
+            else:
+                failures[label] += 1
 
-    durasi = time.time() - start
-    print(f"\nSelesai dalam {durasi:.2f} detik")
-    print("Distribusi beban per instance:")
-    for instance_id, jumlah in hasil.most_common():
-        print(f"  {instance_id}: {jumlah} request")
+    total_sec = time.perf_counter() - wall_start
+    success_total = sum(counts.values())
+    fail_total = sum(failures.values())
+
+    print("=== HASIL LOAD TEST ===")
+    print(f"Target URL      : {args.url}")
+    print(f"Total Request   : {args.requests} (Concurrency: {args.concurrency})")
+    print(f"Sukses / Gagal  : {success_total} / {fail_total}")
+    print(f"Total Durasi    : {total_sec:.2f} s ({args.requests / total_sec:.2f} req/s)")
+
+    if latencies:
+        sorted_lat = sorted(latencies)
+        p95_idx = min(int(len(sorted_lat) * 0.95), len(sorted_lat) - 1)
+        print(f"Latensi Avg/Min/Max : {statistics.mean(latencies):.2f} ms / {min(latencies):.2f} ms / {max(latencies):.2f} ms")
+        print(f"Latensi P95         : {sorted_lat[p95_idx]:.2f} ms")
+
+    print("\n--- Distribusi per Instance ---")
+    for inst in sorted(counts.keys()):
+        pct = (counts[inst] / success_total * 100) if success_total else 0.0
+        print(f"  {inst}: {counts[inst]} ({pct:.1f}%)")
+
+    if failures:
+        print("\n--- Detail Kegagalan ---")
+        for err, cnt in failures.items():
+            print(f"  {err}: {cnt}")
 
 
 if __name__ == "__main__":
