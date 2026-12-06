@@ -1,50 +1,35 @@
 #!/bin/bash
-# Tugas 11 - Script Otomasi Perusahaan
-#
-# Pilih SATU skenario di bawah (atau buat versi kalian sendiri, jelaskan di README.md):
-#   1. Backup otomatis terjadwal
-#   2. Log rotation & cleanup
-#   3. Health check periodik
-#
-# Skeleton ini memberi kerangka umum. Isi TODO sesuai skenario pilihan kelompok.
+# Tugas 11 - Script Otomasi Perusahaan (Skenario: Health Check Periodik)
 
 set -euo pipefail
 
 LOG_FILE="/opt/provision/provision.log"
+APP_DIR="/opt/foodgo-service"
+TARGET_URL="http://localhost:8000"
 
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" | tee -a "$LOG_FILE"
 }
 
-log "Provisioning dimulai - simulasi VM baru menyala"
+log "Provisioning dimulai - simulasi VM Linux kustom baru menyala"
 
-# TODO 1: implementasikan skenario otomasi yang kalian pilih di sini.
-# Contoh skenario Backup:
-#   SOURCE_DIR="/data/penting"
-#   BACKUP_DIR="/data/backup"
-#   mkdir -p "$SOURCE_DIR" "$BACKUP_DIR"
-#   cp -r "$SOURCE_DIR"/* "$BACKUP_DIR/backup-$(date +%Y%m%d-%H%M%S)/" 2>/dev/null || true
-#   log "Backup selesai ke $BACKUP_DIR"
-#
-# Contoh skenario Log Rotation:
-#   LOG_DIR="/var/log/aplikasi"
-#   find "$LOG_DIR" -type f -mtime +7 -exec rm {} \;
-#   log "Log lebih dari 7 hari dibersihkan"
-#
-# Contoh skenario Health Check:
-#   while true; do
-#     if ! curl -sf http://localhost:8000/health > /dev/null; then
-#       log "PERINGATAN: service tidak merespons!"
-#     else
-#       log "Service sehat"
-#     fi
-#     sleep 30
-#   done
+# Siapkan direktori dan halaman status sederhana untuk target service internal
+mkdir -p "$APP_DIR"
+echo "FoodGo Internal Service OK" > "$APP_DIR/index.html"
 
-log "TODO: implementasikan skenario otomasi yang dipilih kelompok"
+# Jalankan service internal di background (simulasi aplikasi perusahaan di port 8000)
+python3 -m http.server 8000 --directory "$APP_DIR" > /opt/provision/service.log 2>&1 &
+SERVICE_PID=$!
+sleep 2
+log "Service internal dijalankan pada port 8000 (PID: $SERVICE_PID)"
 
-log "Provisioning selesai"
-
-# Jaga container tetap hidup agar bisa diamati (hapus baris ini jika skenario
-# kalian memang dimaksudkan untuk exit setelah selesai, mis. one-shot backup).
-tail -f /dev/null
+# Loop monitoring health check setiap 5 detik
+log "Memulai health check periodik ke $TARGET_URL setiap 5 detik..."
+while true; do
+    if curl -sf "$TARGET_URL" > /dev/null; then
+        log "[OK] Service sehat (HTTP 200 di $TARGET_URL)"
+    else
+        log "[PERINGATAN] Service tidak merespons di $TARGET_URL!"
+    fi
+    sleep 5
+done

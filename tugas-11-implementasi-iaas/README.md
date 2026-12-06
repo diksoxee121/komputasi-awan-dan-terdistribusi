@@ -1,65 +1,39 @@
-# Tugas 11 (Pekan 11) — Implementasi IaaS
+# Tugas 11 — Implementasi IaaS (Simulasi VM Linux Kustom FoodGo)
 
-**Materi terkait:** Infrastructure as a Service (IaaS).
+## 1. Skenario Otomasi yang Dipilih
+Skenario yang diimplementasikan adalah **Health Check Periodik** untuk memantau layanan internal perusahaan (`http://localhost:8000`). Saat container (*simulasi VM*) pertama kali menyala melalui `ENTRYPOINT ["./provision.sh"]` (menyerupai mekanisme *cloud-init / user-data script* pada VM cloud), script otomatis menyiapkan direktori layanan, menjalankan service internal di port `8000`, lalu melakukan pengecekan kesehatan setiap 5 detik menggunakan `curl` dan mencatat hasilnya ke `/opt/provision/provision.log`.
 
-## Studi Kasus
+## 2. Mengapa Skenario Ini Termasuk IaaS (Bukan PaaS/SaaS)?
+Dalam model layanan komputasi awan (**Shared Responsibility Model**):
+- **Penyedia Infrastruktur (Cloud Provider / Host Docker)** hanya menyediakan lapisan fisik/virtualisasi dasar: komputasi (CPU, RAM), penyimpanan, jaringan, dan *base OS image* (`ubuntu:22.04`).
+- **Pengguna / Tim DevOps Perusahaan** bertanggung jawab penuh mengelola sistem operasi tamu (*guest environment*), instalasi dependensi sistem (`apt-get install curl python3 procps`), konfigurasi direktori, hingga script otomasi operasional (`provision.sh`) dan pemantauan prosesnya.
 
-Sebuah perusahaan butuh **server Linux kustom** untuk menjalankan script otomasi internal (mis. backup rutin, pembersihan log, health check) dengan **biaya minimal**.
+Skenario ini **bukan PaaS** karena pengguna tidak sekadar mengunggah kode aplikasi ke *runtime* terkelola tanpa mengurus paket OS/daemon, dan **bukan SaaS** karena pengguna tidak memakai perangkat lunak jadi, melainkan membangun dan mengonfigurasi server Linux kustom dari level sistem operasi.
 
-## Kenapa Docker, Bukan AWS/Azure Free Tier?
-
-Materi IaaS biasanya diajarkan dengan provisioning VM sungguhan di AWS EC2/Azure Free Tier. Di kelas ini, kita **sengaja mengganti dengan Docker container** sebagai simulasi VM, supaya:
-- Tidak ada risiko tidak sengaja kena biaya (VM cloud tetap bisa menagih walau "free tier" jika lupa dimatikan, kena data transfer, dsb).
-- Tidak perlu kartu kredit/verifikasi identitas untuk daftar akun cloud.
-- Semua bisa dikerjakan offline di laptop, kapan saja, tanpa kuota internet besar.
-
-**Konsekuensi yang harus kalian sadari dan analisis** (bagian penting dari penilaian tugas ini): container Docker **bukan virtualisasi penuh** seperti VM sungguhan — container berbagi kernel dengan host, sedangkan VM (baik on-premise via VirtualBox maupun di cloud) punya kernel sendiri yang terisolasi penuh lewat hypervisor. Ini akan kalian bahas di bagian analisis.
-
-## Tugas Kelompok
-
-1. Buat `Dockerfile` yang mensimulasikan "VM Linux kustom" — mulai dari base image OS penuh (bukan `-slim`/`-alpine`), lalu install tools yang dibutuhkan skrip otomasi kalian (mis. `cron`, `rsync`, `curl`).
-2. Tulis `provision.sh` — script Bash otomasi **perusahaan** yang benar-benar berguna, pilih salah satu skenario (atau buat versi kalian sendiri, jelaskan di README):
-   - **Backup otomatis**: mem-backup sebuah folder ke folder lain terjadwal (pakai `cron`).
-   - **Log rotation & cleanup**: menghapus/mengompres log lebih dari N hari.
-   - **Health check**: mengecek periodik apakah sebuah service (mis. port tertentu) masih hidup, dan mencatat ke file log jika mati.
-3. `Dockerfile` harus meng-copy `provision.sh` ke dalam image dan menjalankannya sebagai bagian dari startup container (simulasi: begitu "VM" menyala, otomasi langsung aktif — seperti *user data script* di EC2).
-4. Buktikan otomasi benar-benar berjalan di dalam container (mis. tunjukkan file backup baru muncul, atau log rotation terjadi, atau health check mendeteksi service mati) — screenshot/log di `bukti/`.
-
-## Cara Menjalankan
-
-```bash
-docker build -t foodgo-custom-vm .
-docker run --rm -it foodgo-custom-vm
-```
-
-## Analisis yang Wajib Ditulis di `README.md`
-
-1. Jelaskan mengapa skenario ini termasuk **IaaS** (bukan PaaS/SaaS) — kaitkan dengan siapa yang bertanggung jawab mengelola apa (OS, runtime, aplikasi) di model IaaS.
-2. Jelaskan **perbedaan Docker container vs VM sungguhan** (isolasi kernel, overhead, use case mana yang lebih cocok untuk container vs VM) — dan kapan simulasi Docker ini **tidak cukup** merepresentasikan IaaS asli (mis. jika perusahaan butuh kernel Linux custom atau OS berbeda dari host).
-3. Estimasi kasar: jika ini benar-benar di-deploy ke VM cloud (mis. AWS EC2 t2.micro Free Tier), instance seperti apa yang dibutuhkan dan berapa biayanya jika keluar dari batas free tier?
-
-## Struktur Submission
-
-```
-tugas-11-implementasi-iaas/
-├── README.md      # Analisis IaaS + perbedaan Docker vs VM
-├── JURNAL.md
-├── Dockerfile
-├── provision.sh
-└── bukti/          # Bukti otomasi berjalan (log, screenshot)
-```
-
-## Rubrik Penilaian (Tugas 11)
-
-| Komponen | Bobot | Kriteria |
+## 3. Perbedaan Docker Container vs. VM Sungguhan & Keterbatasan Simulasi
+| Aspek | Docker Container (Simulasi Tugas Ini) | Virtual Machine (VM) Sungguhan |
 |---|---|---|
-| `Dockerfile` valid & ter-build | 20% | Image berhasil dibangun dari base OS penuh |
-| Script otomasi benar-benar berfungsi | 35% | Bukti nyata (log/screenshot) otomasi berjalan sesuai skenario dipilih |
-| Analisis IaaS & keterbatasan simulasi Docker | 30% | Paham perbedaan container vs VM, bukan sekadar definisi |
-| Proses & kontribusi kelompok | 15% | `JURNAL.md`, commit history |
+| **Isolasi Kernel** | Berbagi kernel OS yang sama dengan host melalui *namespaces* dan *cgroups*. | Memiliki kernel OS sendiri yang terisolasi penuh di atas *hypervisor* (KVM, Xen, Hyper-V). |
+| **Overhead & Startup** | Sangat ringan (MB), startup dalam hitungan detik tanpa booting kernel baru. | Lebih berat (GB), memerlukan alokasi RAM/CPU tetap dan proses booting OS lengkap. |
+| **Keamanan & Isolasi** | Isolasi level proses; kerentanan pada kernel host berpotensi berdampak ke container. | Isolasi level hardware virtual; jauh lebih kuat untuk *multi-tenant* yang tidak saling percaya. |
+| **Use Case Cocok** | Microservices, CI/CD, otomasi ringan, lingkungan aplikasi homogen. | Aplikasi monolitik legacy, kebutuhan OS berbeda dari host, isolasi keamanan ketat. |
 
-## Batasan Penggunaan AI (Level 2)
+**Kapan simulasi Docker tidak cukup merepresentasikan IaaS asli:**
+1. Perusahaan membutuhkan **kernel Linux versi kustom**, modul kernel khusus (misalnya eBPF/driver perangkat keras tertentu), atau pengaturan parameter kernel tingkat rendah yang tidak diizinkan diubah dari dalam container.
+2. Perusahaan membutuhkan **sistem operasi yang berbeda total dari kernel host** (misalnya menjalankan VM Windows Server di atas host Linux tanpa emulasi penuh).
+3. Pengujian keamanan jaringan/firewall tingkat hipervisor, *live migration* VM antar-host fisik, atau kepatuhan isolasi *multi-tenant* tingkat tinggi.
 
-Kebijakan **Level 2 (AI Assisted Idea Generation & Structuring)** berlaku — lihat [`../RUBRIK-UMUM.md`](../RUBRIK-UMUM.md). Boleh bertanya opsi skenario otomasi apa saja yang umum dipakai; **tidak boleh** meminta AI menuliskan isi `provision.sh` atau `Dockerfile` secara lengkap. Catat pemakaian AI di "Log Penggunaan AI" pada `JURNAL.md`.
+## 4. Estimasi Kebutuhan & Biaya Jika Di-deploy ke Cloud Nyata (AWS EC2)
+Untuk menjalankan script otomasi ringan (*health check* + satu service internal ringan), spesifikasi minimal seperti **AWS EC2 `t2.micro`** (atau `t3.micro`) sudah mencukupi:
+- **Spesifikasi**: `1 vCPU`, `1 GiB RAM`, penyimpanan `8–20 GiB EBS gp3`, OS `Ubuntu Server 22.04 LTS`.
+- **Skema Free Tier**: Akun baru AWS mendapatkan **750 jam/bulan** pemakaian `t2.micro`/`t3.micro` Linux selama 12 bulan pertama (cukup untuk 1 instance menyala 24/7 selama sebulan) serta `30 GB` penyimpanan EBS.
+- **Estimasi Biaya Setelah Keluar dari Free Tier** (asumsi region *Asia Pacific / Singapore `ap-southeast-1`*):
+  - Compute `t2.micro` On-Demand: sekitar **$0.0146/jam** × 730 jam/bulan ≈ **$10.66/bulan** (atau sekitar **$9.64/bulan** menggunakan `t3.micro` di ~$0.0132/jam).
+  - Storage EBS `gp3` `10 GiB`: sekitar **$0.96/bulan** (~$0.096/GB-bulan).
+  - **Total estimasi**: sekitar **$10.60 – $11.60 per bulan** (sekitar **Rp170.000 – Rp190.000/bulan**), belum termasuk biaya transfer data keluar (*egress*) jika trafik eksternal besar.
 
-- `JURNAL.md` wajib menjelaskan fungsi tiap bagian `provision.sh` yang kalian tulis, termasuk apa yang terjadi jika salah satu baris dihapus (coba sendiri dan catat hasilnya).
+## 5. Bukti Otomasi Berjalan
+Bukti hasil eksekusi container dan pengujian kegagalan service tersimpan di folder `bukti/`:
+- `bukti/health_check.log`: Catatan log otomatis dari `/opt/provision/provision.log` yang menunjukkan transisi status dari `[OK] Service sehat` menjadi `[PERINGATAN] Service tidak merespons` setelah proses service dihentikan.
+- `bukti/container_info.txt`: Informasi metadata container dari `ubuntu:22.04`.
+- `bukti/01_health_check_berjalan.png`: Screenshot terminal saat build, run, dan pengujian deteksi service mati.

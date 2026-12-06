@@ -1,0 +1,20 @@
+2026-12-06 12:43:16 - Provisioning dimulai - simulasi VM Linux kustom baru menyala
+2026-12-06 12:43:18 - Service internal dijalankan pada port 8000 (PID: 11)
+2026-12-06 12:43:18 - Memulai health check periodik ke http://localhost:8000 setiap 5 detik...
+2026-12-06 12:43:18 - [OK] Service sehat (HTTP 200 di http://localhost:8000)
+2026-12-06 12:43:23 - [OK] Service sehat (HTTP 200 di http://localhost:8000)
+2026-12-06 12:43:28 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:33 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:38 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:43 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:48 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:53 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:43:58 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:03 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:08 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:13 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:18 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:23 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:28 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:33 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
+2026-12-06 12:44:38 - [PERINGATAN] Service tidak merespons di http://localhost:8000!
