@@ -1,4 +1,7 @@
 # Tugas 11 — Implementasi IaaS (Simulasi VM Linux Kustom FoodGo)
+1. Dwi Surya Andika (103072400003) ## 3&4. Perbedaan Docker Container vs. VM Sungguhan & Keterbatasan Simulasi & 4. Estimasi Kebutuhan & Biaya Jika Di-deploy ke Cloud Nyata (AWS EC2)
+2. Krisna Wahyudi Pratama (103072400048) ## 2.Mengapa Skenario Ini Termasuk IaaS (Bukan PaaS/SaaS)?
+3. Rizqi Rahmatullah (103072400018) ## 1. Skenario Otomasi yang Dipilih
 
 ## 1. Skenario Otomasi yang Dipilih
 Skenario yang diimplementasikan adalah **Health Check Periodik** untuk memantau layanan internal perusahaan (`http://localhost:8000`). Saat container (*simulasi VM*) pertama kali menyala melalui `ENTRYPOINT ["./provision.sh"]` (menyerupai mekanisme *cloud-init / user-data script* pada VM cloud), script otomatis menyiapkan direktori layanan, menjalankan service internal di port `8000`, lalu melakukan pengecekan kesehatan setiap 5 detik menggunakan `curl` dan mencatat hasilnya ke `/opt/provision/provision.log`.
